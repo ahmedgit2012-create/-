@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" data-own>
+<meta name="viewport" content="width=device-width,initial-scale=1" data-own>
+<title>متابعة المواد المختبرية</title>
+<meta name="claude:search" content="برنامج لإدارة مخزون المواد المختبرية: تسجيل الوارد والصادر، العدد المطلوب والمصروف والمتبقي، وتنبيه بتحويل لون المادة إلى الأحمر قبل ثلاثة أشهر من تاريخ النفاذ. Lab inventory tracker with stock in/out, remaining quantities and expiry alerts." data-own>
+<link rel="preconnect" href="https://fonts.googleapis.com" data-own>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" data-own>
+<style data-own>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#56606b,#9aa6b2);--line:light-dark(#e3e7eb,#262d35);--soft:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--red:light-dark(#c4161c,#ff5a5f);--redbg:light-dark(#fde8e8,#3a1517);--grn:light-dark(#1d7a46,#4cc38a);--org:light-dark(#a35a00,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:auto;padding:0 16px}
+header{padding:22px 0 8px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 4px}
+h2{font-size:22px;margin:28px 0 10px}
+.sub{color:var(--mute);margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{padding:14px 16px;border:1px solid var(--line);border-radius:12px}
+.kpi b{display:block;font-size:32px;line-height:1.1}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.alert{background:var(--y);color:#101418;border-color:var(--y)}
+.kpi.alert span{color:#3b3410}
+.alerts{border-radius:12px;background:var(--redbg);border:1px solid var(--red);padding:12px 16px;margin:0 0 16px}
+.alerts h3{margin:0 0 6px;color:var(--red);font-size:17px}
+.alerts ul{margin:0;padding-inline-start:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}
+.bar input{flex:1 1 220px;width:auto}.bar select{width:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;background:var(--soft)}
+td.n{font-variant-numeric:tabular-nums;font-weight:600}
+tr.near td{background:var(--redbg);color:var(--red)}
+tr.near td:first-child{border-inline-start:4px solid var(--red)}
+tr.exp td{background:var(--red);color:#fff}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--grn)}.low{color:var(--org)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+tr.exp .acts button,tr.near .acts button{color:var(--ink)}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0008}
+dialog form{padding:20px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+dialog h3{grid-column:1/-1;margin:0;font-size:20px}
+dialog label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+dialog .full{grid-column:1/-1}
+dialog .btns{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-start}
+.empty{padding:30px;text-align:center;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 30px}
+#toast{position:fixed;bottom:16px;inset-inline-start:16px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 8px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:inherit;opacity:.75}.stack td:empty{display:none}dialog form{grid-template-columns:minmax(0,1fr)}}
+</style>
+<script data-own>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap" data-own>
+<header>
+<h1>متابعة المواد المختبرية</h1>
+<p class="sub">الوارد والصادر والمتبقي، مع تنبيه قبل 3 أشهر من تاريخ النفاذ</p>
+</header>
+
+<div class="kpis" id="kpis"></div>
+<div id="alerts"></div>
+
+<h2>المواد</h2>
+<div class="bar">
+<input id="q" type="search" placeholder="بحث بالاسم أو الرمز أو رقم التشغيلة" aria-label="بحث">
+<select id="f" aria-label="تصفية">
+<option value="all">كل المواد</option>
+<option value="near">قريبة النفاذ (أقل من 3 أشهر)</option>
+<option value="exp">منتهية الصلاحية</option>
+<option value="low">ناقصة عن العدد المطلوب</option>
+</select>
+<button class="pri" id="addItem">+ مادة جديدة</button>
+</div>
+<div class="scroll">
+<table class="stack" id="items">
+<thead><tr><th>المادة</th><th>الرمز / التشغيلة</th><th>تاريخ النفاذ</th><th>العدد المطلوب</th><th>الوارد</th><th>المصروف</th><th>المتبقي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+
+<h2>سجل الوارد والصادر</h2>
+<div class="bar">
+<select id="tf" aria-label="نوع الحركة"><option value="all">كل الحركات</option><option value="in">الوارد فقط</option><option value="out">الصادر فقط</option></select>
+<button id="csv">نسخ البيانات (CSV)</button>
+</div>
+<div class="scroll">
+<table class="stack" id="log">
+<thead><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الكمية</th><th>الجهة</th><th>ملاحظات</th><th></th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<p class="note" id="saveNote">بيانات تجريبية للتوضيح — احذفها وأضف موادك.</p>
+</div>
+
+<dialog id="dItem" data-own><form id="fItem">
+<h3 id="dItemT">مادة جديدة</h3>
+<label class="full">اسم المادة<input name="name" required></label>
+<label>الرمز<input name="code"></label>
+<label>رقم التشغيلة (Lot)<input name="lot"></label>
+<label>الوحدة<input name="unit" placeholder="علبة، قنينة، كت…"></label>
+<label>العدد المطلوب<input name="required" type="number" min="0" step="any" value="0"></label>
+<label>تاريخ النفاذ<input name="expiry" type="date" required></label>
+<label>مكان الحفظ<input name="loc"></label>
+<label class="full">ملاحظات<input name="notes"></label>
+<div class="btns"><button class="pri" value="ok">حفظ</button><button type="button" data-close>إلغاء</button></div>
+</form></dialog>
+
+<dialog id="dTx" data-own><form id="fTx">
+<h3 id="dTxT">حركة</h3>
+<label class="full">المادة<select name="itemId" required></select></label>
+<label>النوع<select name="type"><option value="in">وارد</option><option value="out">صادر (مصروف)</option></select></label>
+<label>الكمية<input name="qty" type="number" min="0.01" step="any" required></label>
+<label>التاريخ<input name="date" type="date" required></label>
+<label>الجهة (المورد / القسم المستلم)<input name="party"></label>
+<label class="full">ملاحظات<input name="note"></label>
+<p class="full" id="txWarn" style="margin:0;color:var(--red)"></p>
+<div class="btns"><button class="pri" value="ok">حفظ</button><button type="button" data-close>إلغاء</button></div>
+</form></dialog>
+
+<dialog id="dConf" data-own><form id="fConf">
+<h3>تأكيد الحذف</h3>
+<p class="full" id="confMsg" style="margin:0"></p>
+<div class="btns"><button class="pri" value="ok" style="background:var(--red);border-color:var(--red)">حذف</button><button type="button" data-close>إلغاء</button></div>
+</form></dialog>
+
+<div id="toast" data-own role="status"></div>
+
+<script type="application/json" id="data" data-own>{"seed":true,"items":[{"id":"i1","name":"محلول Glucose kit","code":"GLU-200","lot":"L2391","unit":"كت","required":10,"expiry":"2027-02-20","loc":"ثلاجة 1","notes":""},{"id":"i2","name":"أنابيب EDTA","code":"EDTA-3","lot":"E7710","unit":"علبة","required":40,"expiry":"2028-05-01","loc":"مخزن أ","notes":""},{"id":"i3","name":"Control serum","code":"CS-N1","lot":"C0411","unit":"قنينة","required":6,"expiry":"2026-12-01","loc":"ثلاجة 2","notes":""},{"id":"i4","name":"شرائح زجاجية","code":"SL-75","lot":"S5520","unit":"علبة","required":20,"expiry":"2029-01-15","loc":"مخزن ب","notes":""}],"tx":[{"id":"t1","itemId":"i1","type":"in","qty":12,"date":"2026-09-02","party":"المورد","note":""},{"id":"t2","itemId":"i1","type":"out","qty":5,"date":"2026-10-14","party":"قسم الكيمياء","note":""},{"id":"t3","itemId":"i2","type":"in","qty":50,"date":"2026-08-10","party":"المورد","note":""},{"id":"t4","itemId":"i2","type":"out","qty":18,"date":"2026-11-20","party":"سحب الدم","note":""},{"id":"t5","itemId":"i3","type":"in","qty":6,"date":"2026-06-01","party":"المورد","note":""},{"id":"t6","itemId":"i3","type":"out","qty":2,"date":"2026-07-15","party":"قسم الكيمياء","note":""},{"id":"t7","itemId":"i4","type":"in","qty":10,"date":"2026-10-01","party":"المورد","note":""}]}</script>
+
+<script data-own>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS='labInv.v1';
+let S=JSON.parse($('#data').textContent);
+try{const l=JSON.parse(localStorage.getItem(LS));if(l&&l.saved&&(!S.saved||l.saved>S.saved))S=l}catch(e){}
+S.items=S.items||[];S.tx=S.tx||[];
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const limit=()=>{const d=today();d.setMonth(d.getMonth()+3);return d};
+const fmt=s=>s?parse(s).toLocaleDateString('ar-EG-u-nu-latn',{year:'numeric',month:'short',day:'numeric'}):'';
+const num=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function calc(it){
+  let inn=0,out=0;for(const t of S.tx)if(t.itemId===it.id){t.type==='in'?inn+=+t.qty:out+=+t.qty}
+  const rem=inn-out,e=it.expiry?parse(it.expiry):null,t0=today();
+  const st=!e?'ok':e<t0?'exp':e<=limit()?'near':'ok';
+  const days=e?Math.round((e-t0)/864e5):null;
+  return{inn,out,rem,st,days,low:rem<(+it.required||0)};
+}
+
+function render(){
+  const q=$('#q').value.trim().toLowerCase(),f=$('#f').value;
+  const rows=S.items.map(it=>({it,c:calc(it)})).sort((a,b)=>(a.it.expiry||'9').localeCompare(b.it.expiry||'9'));
+  const near=rows.filter(r=>r.c.st==='near'),exp=rows.filter(r=>r.c.st==='exp'),low=rows.filter(r=>r.c.low);
+  $('#kpis').innerHTML=[
+    ['عدد المواد',rows.length,''],
+    ['تنتهي خلال 3 أشهر',near.length,near.length?'alert':''],
+    ['منتهية الصلاحية',exp.length,exp.length?'alert':''],
+    ['ناقصة عن المطلوب',low.length,'']
+  ].map(([l,v,c])=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`).join('');
+  const al=[...exp,...near];
+  $('#alerts').innerHTML=al.length?`<div class="alerts" role="alert"><h3>تنبيه: ${al.length} مادة منتهية أو قريبة النفاذ</h3><ul>${al.map(r=>`<li><b>${esc(r.it.name)}</b> — ${r.c.st==='exp'?'انتهت منذ '+(-r.c.days)+' يوم':'تنتهي بعد '+r.c.days+' يوم'} (${fmt(r.it.expiry)})، المتبقي ${num(r.c.rem)} ${esc(r.it.unit)}</li>`).join('')}</ul></div>`:'';
+  const vis=rows.filter(({it,c})=>(!q||[it.name,it.code,it.lot,it.loc].join(' ').toLowerCase().includes(q))&&(f==='all'||(f==='low'?c.low:c.st===f)));
+  $('#items tBody').innerHTML=vis.length?vis.map(({it,c})=>`<tr class="${c.st==='ok'?'':c.st}">
+<td><b>${esc(it.name)}</b>${it.loc?`<br><small>${esc(it.loc)}</small>`:''}</td>
+<td>${esc(it.code)}${it.lot?' / '+esc(it.lot):''}</td>
+<td>${fmt(it.expiry)}</td>
+<td class="n">${num(it.required)} ${esc(it.unit)}</td>
+<td class="n">${num(c.inn)}</td>
+<td class="n">${num(c.out)}</td>
+<td class="n">${num(c.rem)}</td>
+<td>${c.st==='exp'?'<span class="tag">منتهية</span>':c.st==='near'?`<span class="tag">تنتهي بعد ${c.days} يوم</span>`:'<span class="tag ok">صالحة</span>'}${c.low?` <span class="tag ${c.st==='ok'?'low':''}">نقص ${num((+it.required||0)-c.rem)}</span>`:''}</td>
+<td><div class="acts"><button class="sm" data-a="in" data-id="${it.id}">+ وارد</button><button class="sm" data-a="out" data-id="${it.id}">− صادر</button><button class="sm" data-a="edit" data-id="${it.id}">تعديل</button><button class="sm" data-a="del" data-id="${it.id}">حذف</button></div></td></tr>`).join(''):`<tr><td colspan="9" class="empty">لا توجد مواد مطابقة</td></tr>`;
+  const tf=$('#tf').value,name=Object.fromEntries(S.items.map(i=>[i.id,i.name]));
+  const tx=S.tx.filter(t=>tf==='all'||t.type===tf).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#log tBody').innerHTML=tx.length?tx.map(t=>`<tr><td>${fmt(t.date)}</td><td>${esc(name[t.itemId]||'—')}</td><td>${t.type==='in'?'<span class="tag ok">وارد</span>':'<span class="tag low">صادر</span>'}</td><td class="n">${num(t.qty)}</td><td>${esc(t.party)}</td><td>${esc(t.note)}</td><td><button class="sm" data-a="deltx" data-id="${t.id}">حذف</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">لا توجد حركات بعد</td></tr>`;
+  $('#saveNote').hidden=!S.seed;
+  notify(al);
+}
+
+/* تنبيه المتصفح (يعمل عند فتح الملف مباشرة على الجهاز) */
+function notify(al){
+  try{
+    if(!al.length||!('Notification' in window))return;
+    const key='labInv.notified.'+ymd(today());
+    if(localStorage.getItem(key))return;
+    const go=()=>{new Notification('تنبيه المواد المختبرية',{body:al.map(r=>r.it.name).join('، ')+' — منتهية أو تنتهي خلال 3 أشهر'});localStorage.setItem(key,1)};
+    if(Notification.permission==='granted')go();
+    else if(Notification.permission==='default')Notification.requestPermission().then(p=>p==='granted'&&go()).catch(()=>{});
+  }catch(e){}
+}
+
+let art=null,pubT=0;
+if(window.claude?.use)claude.use('artifact').then(a=>art=a).catch(()=>{});
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)}
+function save(msg){
+  S.seed=false;S.saved=Date.now();
+  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
+  render();toast(msg||'تم الحفظ');
+  if(art){clearTimeout(pubT);pubT=setTimeout(publish,800)}
+}
+function publish(){
+  const own=el=>[...el.children].filter(e=>e.hasAttribute('data-own'));
+  const data=JSON.stringify(S).replace(/</g,'\\u003c');
+  const part=e=>e.id==='data'?`<script type="application/json" id="data" data-own>${data}<\/script>`:e.tagName==='SCRIPT'?`<script data-own>${e.textContent}<\/script>`:e.outerHTML.replace(/ open=""/,'');
+  const html='<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n'+own(document.head).map(part).join('\n')+'\n</head>\n<body>\n'+own(document.body).map(e=>e.classList.contains('wrap')?SRC_WRAP:part(e)).join('\n\n')+'\n</body>\n</html>\n';
+  art.publish(html).catch(e=>toast('تعذر الحفظ المشترك: '+(e?.message||e)));
+}
+const SRC_WRAP=document.querySelector('.wrap').outerHTML;
+
+/* نوافذ الإدخال */
+let editId=null,confirmFn=null;
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+function openItem(it){
+  editId=it?.id||null;const f=$('#fItem');f.reset();
+  $('#dItemT').textContent=it?'تعديل مادة':'مادة جديدة';
+  if(it)for(const k of ['name','code','lot','unit','required','expiry','loc','notes'])f[k].value=it[k]??'';
+  $('#dItem').showModal();
+}
+function openTx(id,type){
+  const f=$('#fTx');f.reset();
+  f.itemId.innerHTML=S.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
+  if(id)f.itemId.value=id;f.type.value=type||'in';f.date.value=ymd(today());
+  $('#dTxT').textContent=type==='out'?'صرف مادة (صادر)':'استلام مادة (وارد)';$('#txWarn').textContent='';
+  $('#dTx').showModal();f.qty.focus();
+}
+function ask(msg,fn){$('#confMsg').textContent=msg;confirmFn=fn;$('#dConf').showModal()}
+
+$('#fItem').onsubmit=e=>{
+  e.preventDefault();const f=e.target,o={};
+  for(const k of ['name','code','lot','unit','required','expiry','loc','notes'])o[k]=f[k].value.trim();
+  o.required=+o.required||0;
+  if(editId)Object.assign(S.items.find(i=>i.id===editId),o);else S.items.push({id:uid(),...o});
+  $('#dItem').close();save(editId?'تم تعديل المادة':'تمت إضافة المادة');
+};
+$('#fTx').onsubmit=e=>{
+  e.preventDefault();const f=e.target,qty=+f.qty.value,it=S.items.find(i=>i.id===f.itemId.value);
+  if(!it||!(qty>0))return;
+  if(f.type.value==='out'&&qty>calc(it).rem){$('#txWarn').textContent='الكمية المصروفة أكبر من المتبقي ('+num(calc(it).rem)+')';return}
+  S.tx.push({id:uid(),itemId:it.id,type:f.type.value,qty,date:f.date.value,party:f.party.value.trim(),note:f.note.value.trim()});
+  $('#dTx').close();save(f.type.value==='in'?'تم تسجيل الوارد':'تم تسجيل الصادر');
+};
+$('#fConf').onsubmit=e=>{e.preventDefault();$('#dConf').close();confirmFn&&confirmFn()};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id,a=b.dataset.a;
+  if(a==='in'||a==='out')openTx(id,a);
+  else if(a==='edit')openItem(S.items.find(i=>i.id===id));
+  else if(a==='del'){const it=S.items.find(i=>i.id===id);ask('حذف "'+it.name+'" وكل حركاتها؟',()=>{S.items=S.items.filter(i=>i.id!==id);S.tx=S.tx.filter(t=>t.itemId!==id);save('تم الحذف')})}
+  else if(a==='deltx')ask('حذف هذه الحركة؟',()=>{S.tx=S.tx.filter(t=>t.id!==id);save('تم الحذف')});
+});
+$('#addItem').onclick=()=>openItem();
+$('#q').oninput=render;$('#f').onchange=render;$('#tf').onchange=render;
+$('#csv').onclick=async()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const lines=[['المادة','الرمز','التشغيلة','الوحدة','تاريخ النفاذ','العدد المطلوب','الوارد','المصروف','المتبقي','الحالة'].map(q).join(',')];
+  for(const it of S.items){const c=calc(it);lines.push([it.name,it.code,it.lot,it.unit,it.expiry,it.required,c.inn,c.out,c.rem,c.st==='exp'?'منتهية':c.st==='near'?'قريبة النفاذ':'صالحة'].map(q).join(','))}
+  try{await navigator.clipboard.writeText('﻿'+lines.join('\n'));toast('تم نسخ البيانات — الصقها في Excel')}catch(err){toast('تعذر النسخ')}
+};
+
+render();
+setInterval(render,60*60*1000);
+}
+</script>
+</body>
+</html>
