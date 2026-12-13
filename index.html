@@ -85,6 +85,7 @@ dialog .btns{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-start}
 </select>
 <select id="cat" aria-label="القسم"><option value="">كل الأقسام</option></select>
 <button class="pri" id="addItem">+ مادة جديدة</button>
+<button id="repBtn">تقرير PDF</button>
 </div>
 <div class="bar" id="selBar"><span id="selN">لم يتم تحديد أي مادة</span><button id="delSel" class="sm" disabled>حذف المحدد</button></div>
 <div class="scroll">
@@ -138,6 +139,23 @@ dialog .btns{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-start}
 <h3>تأكيد الحذف</h3>
 <p class="full" id="confMsg" style="margin:0"></p>
 <div class="btns"><button class="pri" value="ok" style="background:var(--red);border-color:var(--red)">حذف</button><button type="button" data-close>إلغاء</button></div>
+</form></dialog>
+
+<dialog id="dRep" data-own><form id="fRep">
+<h3>تقرير قابل للطباعة (PDF)</h3>
+<label class="full">نوع التقرير<select name="kind">
+<option value="all">جرد كامل للمواد</option>
+<option value="alerts">المواد المنتهية والقريبة من النفاذ (3 أشهر)</option>
+<option value="low">المواد الناقصة عن العدد المطلوب</option>
+<option value="tx">حركة الوارد والصادر لفترة</option>
+</select></label>
+<label>القسم<select name="cat"><option value="">كل الأقسام</option></select></label>
+<label>اسم المختبر<input name="lab" placeholder="مختبر …"></label>
+<label>من تاريخ<input name="from" type="date"></label>
+<label>إلى تاريخ<input name="to" type="date"></label>
+<label class="full">أعدّه<input name="by"></label>
+<p class="full" id="repMsg" style="margin:0;color:var(--mute)" aria-live="polite"></p>
+<div class="btns"><button class="pri" value="ok" id="repGo">إنشاء PDF</button><button type="button" data-close>إغلاق</button></div>
 </form></dialog>
 
 <div id="toast" data-own role="status"></div>
@@ -217,6 +235,7 @@ function notify(al){
   }catch(e){}
 }
 
+let dl=null;if(window.claude?.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
 let art=null,pubT=0,VIS=[];const SEL=new Set();
 function selUI(){const n=SEL.size;$('#selN').textContent=n?'محدد: '+n+' مادة':'لم يتم تحديد أي مادة';$('#delSel').disabled=!n;const a=$('#all');a.checked=VIS.length>0&&VIS.every(id=>SEL.has(id));a.indeterminate=!a.checked&&VIS.some(id=>SEL.has(id))}
 if(window.claude?.use)claude.use('artifact').then(a=>art=a).catch(()=>{});
@@ -286,6 +305,113 @@ $('#csv').onclick=async()=>{
   const lines=[['المادة','القسم','الرمز','التشغيلة','الوحدة','تاريخ النفاذ','العدد المطلوب','الوارد','المصروف','المتبقي','الحالة'].map(q).join(',')];
   for(const it of S.items){const c=calc(it);lines.push([it.name,it.cat,it.code,it.lot,it.unit,it.expiry,it.required,c.inn,c.out,c.rem,!it.expiry?'بدون تاريخ':c.st==='exp'?'منتهية':c.st==='near'?'قريبة النفاذ':'صالحة'].map(q).join(','))}
   try{await navigator.clipboard.writeText('﻿'+lines.join('\n'));toast('تم نسخ البيانات — الصقها في Excel')}catch(err){toast('تعذر النسخ')}
+};
+
+/* ===== تقرير PDF ===== */
+const CFG='labInv.cfg';
+const stTxt=(it,c)=>!it.expiry?'بدون تاريخ':c.st==='exp'?'منتهية':c.st==='near'?'تنتهي بعد '+c.days+' يوم':'صالحة';
+$('#repBtn').onclick=()=>{
+  const f=$('#fRep');let cfg={};try{cfg=JSON.parse(localStorage.getItem(CFG))||{}}catch(e){}
+  const cats=[...new Set(S.items.map(i=>i.cat).filter(Boolean))];
+  f.cat.innerHTML='<option value="">كل الأقسام</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');
+  f.cat.value=$('#cat').value;f.lab.value=cfg.lab||'';f.by.value=cfg.by||'';
+  const t=today(),m=new Date(t);m.setMonth(m.getMonth()-1);
+  if(!f.from.value)f.from.value=ymd(m);if(!f.to.value)f.to.value=ymd(t);
+  $('#repMsg').textContent='';$('#dRep').showModal();
+};
+function repData(o){
+  const T={all:'جرد المواد المختبرية',alerts:'المواد المنتهية والقريبة من النفاذ',low:'المواد الناقصة عن العدد المطلوب',tx:'حركة الوارد والصادر'}[o.kind];
+  const items=S.items.filter(i=>!o.cat||i.cat===o.cat).map(it=>({it,c:calc(it)}));
+  const meta=['تاريخ التقرير: '+fmt(ymd(today()))];if(o.cat)meta.push('القسم: '+o.cat);
+  if(o.kind==='tx'){
+    meta.push('الفترة: '+(o.from?fmt(o.from):'—')+' إلى '+(o.to?fmt(o.to):'—'));
+    const ids=new Set(items.map(r=>r.it.id)),nm=Object.fromEntries(S.items.map(i=>[i.id,i]));
+    const tx=S.tx.filter(t=>ids.has(t.itemId)&&(!o.from||t.date>=o.from)&&(!o.to||t.date<=o.to)).sort((a,b)=>a.date.localeCompare(b.date));
+    let ti=0,to=0;for(const t of tx)t.type==='in'?ti+=+t.qty:to+=+t.qty;
+    return{T,meta,sum:[['عدد الحركات',tx.length],['مجموع الوارد',num(ti)],['مجموع الصادر',num(to)]],
+      cols:[['#',4,1],['التاريخ',10,0],['المادة',22,0],['القسم',14,0],['النوع',7,1],['الكمية',9,1],['الجهة',16,0],['ملاحظات',18,0]],
+      rows:tx.map((t,i)=>{const it=nm[t.itemId]||{};return{cells:[i+1,fmt(t.date),it.name,it.cat,t.type==='in'?'وارد':'صادر',num(t.qty)+' '+(it.unit||''),t.party,t.note]}}),
+      empty:'لا توجد حركات في هذه الفترة'};
+  }
+  const rows=items.filter(({c})=>o.kind==='all'||(o.kind==='alerts'?c.st!=='ok':c.low));
+  if(o.kind==='alerts')rows.sort((a,b)=>a.it.expiry.localeCompare(b.it.expiry));
+  const exp=items.filter(r=>r.c.st==='exp').length,near=items.filter(r=>r.c.st==='near').length,low=items.filter(r=>r.c.low).length;
+  return{T,meta,sum:[['عدد المواد في التقرير',rows.length],['تنتهي خلال 3 أشهر',near,near>0],['منتهية الصلاحية',exp,exp>0],['ناقصة عن المطلوب',low]],
+    cols:[['#',3,1],['المادة',20,0],['القسم',13,0],['الرمز / التشغيلة',11,0],['تاريخ النفاذ',9,1],['المطلوب',7,1],['الوارد',6.5,1],['المصروف',6.5,1],['المتبقي',8,1],['النقص',6,1],['الحالة',10,0]],
+    rows:rows.map(({it,c},i)=>({cls:c.st,cells:[i+1,it.name,it.cat,[it.code,it.lot].filter(Boolean).join(' / '),it.expiry?fmt(it.expiry):'—',num(it.required),num(c.inn),num(c.out),num(c.rem)+' '+(it.unit||''),c.low?num((+it.required||0)-c.rem):'',stTxt(it,c)]})),
+    foot:'الصفوف الحمراء: مواد تنتهي صلاحيتها خلال 3 أشهر — الحمراء الغامقة: منتهية الصلاحية.',empty:'لا توجد مواد'};
+}
+/* رسم التقرير على صفحات A4 أفقية (الرسم على canvas يضمن تشكيل الحروف العربية بشكل صحيح) */
+async function drawReport(o){
+  const R=repData(o),W=842,H=595,M=28,K=2.5,F='"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif',BOT=H-M-14,tw=W-2*M;
+  try{await Promise.all([document.fonts.load('400 10px "IBM Plex Sans Arabic"','ا'),document.fonts.load('700 10px "IBM Plex Sans Arabic"','ا')])}catch(e){}
+  const pages=[];let ctx,y;
+  const font=(z,b)=>ctx.font=(b?700:400)+' '+z+'px '+F;
+  const txt=(t,x,yy,z=9,b=false,al='right',col='#111')=>{font(z,b);ctx.fillStyle=col;ctx.textAlign=al;ctx.fillText(String(t??''),x,yy)};
+  const wrap=(t,w,z,b)=>{font(z,b);const out=[];let cur='';for(const wd of String(t??'').split(/\s+/).filter(Boolean)){const tt=cur?cur+' '+wd:wd;if(cur&&ctx.measureText(tt).width>w){out.push(cur);cur=wd}else cur=tt}if(cur)out.push(cur);return out.length?out:['']};
+  const page=()=>{const c=document.createElement('canvas');c.width=W*K;c.height=H*K;ctx=c.getContext('2d');ctx.scale(K,K);ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.direction='rtl';ctx.textBaseline='middle';pages.push({c,ctx});y=M};
+  const cw=R.cols.map(c=>c[1]/100*tw),LH=11;
+  const row=(cells,{bold=false,bg='#fff',col='#111',z=8.5}={})=>{
+    const ls=cells.map((v,i)=>R.cols[i][2]?[String(v??'')]:wrap(v,cw[i]-8,z,bold));
+    const h=Math.max(...ls.map(l=>l.length))*LH+8;
+    if(y+h>BOT){page();head()}
+    let x=W-M;
+    ls.forEach((l,i)=>{const w=cw[i];ctx.fillStyle=bg;ctx.fillRect(x-w,y,w,h);ctx.strokeStyle='#9aa0a6';ctx.lineWidth=.6;ctx.strokeRect(x-w,y,w,h);
+      l.forEach((t,j)=>R.cols[i][2]?txt(t,x-w/2,y+4+LH/2+j*LH,z,bold,'center',col):txt(t,x-4,y+4+LH/2+j*LH,z,bold,'right',col));x-=w});
+    y+=h;
+  };
+  const head=()=>row(R.cols.map(c=>c[0]),{bold:true,bg:'#e3e6ea',z:8.5});
+  page();
+  txt(o.lab||'المختبر',W-M,y+10,18,true);txt(R.T,W-M,y+33,13,true);
+  R.meta.forEach((m,i)=>txt(m,M,y+8+i*13,9,false,'left','#333'));
+  y+=48;ctx.fillStyle='#111';ctx.fillRect(M,y,tw,2);y+=10;
+  const bw=(tw-8*(R.sum.length-1))/R.sum.length;
+  R.sum.forEach(([l,v,hot],i)=>{const x=W-M-i*(bw+8);ctx.fillStyle=hot?'#ffd84a':'#fff';ctx.fillRect(x-bw,y,bw,38);ctx.strokeStyle=hot?'#e0b800':'#bbb';ctx.lineWidth=.8;ctx.strokeRect(x-bw,y,bw,38);txt(v,x-8,y+13,15,true);txt(l,x-8,y+29,8.5,false,'right','#333')});
+  y+=50;head();
+  if(!R.rows.length)row([R.empty,...R.cols.slice(1).map(()=>'')]);
+  for(const r of R.rows)row(r.cells,r.cls==='exp'?{bg:'#f4a9a9',col:'#5c0005',bold:true}:r.cls==='near'?{bg:'#fde3e3',col:'#b0000a'}:{});
+  if(R.foot){if(y+20>BOT)page();txt(R.foot,W-M,y+12,8,false,'right','#555');y+=20}
+  if(y+64>BOT)page();
+  y+=14;const sw=(tw-48)/3;
+  [['أعدّه: '+(o.by||'')],['أمين المخزن'],['مدير المختبر']].forEach(([l],i)=>{const x=W-M-i*(sw+24);txt(l,x,y+6,9.5,true);ctx.fillStyle='#111';ctx.fillRect(x-sw,y+40,sw,.8)});
+  pages.forEach((p,i)=>{ctx=p.ctx;txt('صفحة '+(i+1)+' من '+pages.length,W/2,H-16,8,false,'center','#666');txt((o.lab?o.lab+' — ':'')+R.T,W-M,H-16,8,false,'right','#666');txt(fmt(ymd(today())),M,H-16,8,false,'left','#666')});
+  return{pages:pages.map(p=>p.c),W,H};
+}
+/* بناء ملف PDF مباشرة من صور الصفحات — لا يحتاج مكتبة أو اتصالاً بالإنترنت */
+async function toPDF({pages,W,H}){
+  const imgs=[];for(const c of pages){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));imgs.push({b:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height})}
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(id,body)=>{offs[id]=len;put(id+' 0 obj\n'+body+'\nendobj\n')};
+  const n=imgs.length,N=2+3*n;
+  put('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+imgs.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] /Count '+n+' >>');
+  imgs.forEach((im,i)=>{const p=3+3*i,cs='q '+W+' 0 0 '+H+' 0 0 cm /I'+i+' Do Q';
+    obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /I'+i+' '+(p+2)+' 0 R >> >> /Contents '+(p+1)+' 0 R >>');
+    obj(p+1,'<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream');
+    offs[p+2]=len;put((p+2)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.b.length+' >>\nstream\n');put(im.b);put('\nendstream\nendobj\n')});
+  const xo=len;let x='xref\n0 '+(N+1)+'\n0000000000 65535 f \n';for(let i=1;i<=N;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  put(x+'trailer\n<< /Size '+(N+1)+' /Root 1 0 R >>\nstartxref\n'+xo+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});
+}
+$('#fRep').onsubmit=async e=>{
+  e.preventDefault();const f=e.target,msg=$('#repMsg'),go=$('#repGo');
+  const o={kind:f.kind.value,cat:f.cat.value,lab:f.lab.value.trim(),by:f.by.value.trim(),from:f.from.value,to:f.to.value};
+  try{localStorage.setItem(CFG,JSON.stringify({lab:o.lab,by:o.by}))}catch(err){}
+  go.disabled=true;msg.textContent='جارٍ إنشاء التقرير…';
+  try{
+    const blob=await toPDF(await drawReport(o));
+    const name=({all:'جرد-المواد',alerts:'مواد-قريبة-النفاذ',low:'مواد-ناقصة',tx:'حركة-المواد'}[o.kind])+'-'+ymd(today())+'.pdf';
+    if(dl){
+      try{await dl.save({filename:name,data:blob});msg.textContent='تم حفظ التقرير: '+name}
+      catch(err){msg.textContent=err?.code==='declined'?'تم إلغاء الحفظ':'تعذر حفظ الملف: '+(err?.message||err?.code||err)}
+    }else{
+      const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      msg.textContent='تم إنشاء التقرير: '+name;
+    }
+  }catch(err){msg.textContent='تعذر إنشاء التقرير: '+(err?.message||err)}
+  go.disabled=false;
 };
 
 render();
