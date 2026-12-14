@@ -15,7 +15,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex San
 .scroll{overflow-x:auto}
 .wrap{max-width:1240px;margin:auto;padding:0 16px}
 header{padding:22px 0 8px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-#theme{display:inline-flex;align-items:center;gap:8px;flex:none}#theme svg{width:20px;height:20px}
+#theme{display:inline-flex;align-items:center;gap:8px;flex:none}
+.i3d{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 2px rgb(0 0 0/.28)) drop-shadow(0 1px 0 rgb(0 0 0/.12));transition:transform .25s}
+button:hover .i3d,.kpi:hover .i3d{transform:translateY(-2px) rotate(-6deg) scale(1.08)}
+#theme svg,.ib svg{width:26px;height:26px}.ib{display:inline-flex;align-items:center;gap:8px}
+.kpi{display:flex;align-items:center;justify-content:space-between;gap:10px}.kpi .ic{width:48px;height:48px;flex:none}
+.alerts h3{display:flex;align-items:center;gap:8px}.alerts h3 .ic{width:28px;height:28px;flex:none}
+@media(prefers-reduced-motion:reduce){.i3d{transition:none}button:hover .i3d,.kpi:hover .i3d{transform:none}}
 h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 4px}
 h2{font-size:22px;margin:28px 0 10px}
 .sub{color:var(--mute);margin:0}
@@ -201,13 +207,13 @@ function render(){
   const rows=S.items.map((it,i)=>({it,i,c:calc(it)})).sort((a,b)=>(a.it.expiry||'9').localeCompare(b.it.expiry||'9')||a.i-b.i);
   const near=rows.filter(r=>r.c.st==='near'),exp=rows.filter(r=>r.c.st==='exp'),low=rows.filter(r=>r.c.low);
   $('#kpis').innerHTML=[
-    ['عدد المواد',rows.length,''],
-    ['تنتهي خلال 3 أشهر',near.length,near.length?'alert':''],
-    ['منتهية الصلاحية',exp.length,exp.length?'alert':''],
-    ['ناقصة عن المطلوب',low.length,'']
-  ].map(([l,v,c])=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`).join('');
+    ['عدد المواد',rows.length,'','flask'],
+    ['تنتهي خلال 3 أشهر',near.length,near.length?'alert':'','clock'],
+    ['منتهية الصلاحية',exp.length,exp.length?'alert':'','warn'],
+    ['ناقصة عن المطلوب',low.length,'','box']
+  ].map(([l,v,c,ic])=>`<div class="kpi ${c}"><div><b>${v}</b><span>${l}</span></div><span class="ic">${I3D[ic]}</span></div>`).join('');
   const al=[...exp,...near];
-  $('#alerts').innerHTML=al.length?`<div class="alerts" role="alert"><h3>تنبيه: ${al.length} مادة منتهية أو قريبة النفاذ</h3><ul>${al.map(r=>`<li><b>${esc(r.it.name)}</b> — ${r.c.st==='exp'?'انتهت منذ '+(-r.c.days)+' يوم':'تنتهي بعد '+r.c.days+' يوم'} (${fmt(r.it.expiry)})، المتبقي ${num(r.c.rem)} ${esc(r.it.unit)}</li>`).join('')}</ul></div>`:'';
+  $('#alerts').innerHTML=al.length?`<div class="alerts" role="alert"><h3><span class="ic">${I3D.warn}</span>تنبيه: ${al.length} مادة منتهية أو قريبة النفاذ</h3><ul>${al.map(r=>`<li><b>${esc(r.it.name)}</b> — ${r.c.st==='exp'?'انتهت منذ '+(-r.c.days)+' يوم':'تنتهي بعد '+r.c.days+' يوم'} (${fmt(r.it.expiry)})، المتبقي ${num(r.c.rem)} ${esc(r.it.unit)}</li>`).join('')}</ul></div>`:'';
   const vis=rows.filter(({it,c})=>(!q||[it.name,it.cat,it.code,it.lot,it.loc].join(' ').toLowerCase().includes(q))&&(!ct||it.cat===ct)&&(f==='all'||(f==='low'?c.low:f==='noexp'?!it.expiry:c.st===f)));
   VIS=vis.map(r=>r.it.id);for(const id of [...SEL])if(!S.items.some(i=>i.id===id))SEL.delete(id);
   $('#items tBody').innerHTML=vis.length?vis.map(({it,c})=>`<tr class="${c.st==='ok'?'':c.st}">
@@ -422,13 +428,25 @@ $('#fRep').onsubmit=async e=>{
 /* الوضع النهاري / الليلي */
 const TH='labInv.theme',root=document.documentElement;
 const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
-const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
-const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+/* أيقونات ثلاثية الأبعاد */
+const I3D={
+sun:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="gSun" cx="38%" cy="32%" r="70%"><stop offset="0" stop-color="#fff9d6"/><stop offset=".35" stop-color="#ffd23f"/><stop offset=".8" stop-color="#f59e0b"/><stop offset="1" stop-color="#c2410c"/></radialGradient><linearGradient id="gRay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#e67700"/></linearGradient></defs><g fill="url(#gRay)">'+[0,45,90,135,180,225,270,315].map(a=>'<path d="M24 1.5l3.4 8.5h-6.8z" transform="rotate('+a+' 24 24)"/>').join('')+'</g><circle cx="24" cy="24" r="12.5" fill="url(#gSun)"/><ellipse cx="19.5" cy="18.5" rx="5" ry="2.8" fill="#fff" opacity=".6" transform="rotate(-35 19.5 18.5)"/></svg>',
+moon:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="gMoon" cx="30%" cy="28%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#dbe4f0"/><stop offset=".85" stop-color="#8b9bb4"/><stop offset="1" stop-color="#4b5a72"/></radialGradient></defs><path d="M29 4a20 20 0 1 0 15 31A16 16 0 0 1 29 4z" fill="url(#gMoon)"/><circle cx="17" cy="27" r="3.2" fill="#8b9bb4" opacity=".55"/><circle cx="24" cy="36" r="2.2" fill="#8b9bb4" opacity=".5"/><circle cx="14" cy="18" r="1.8" fill="#8b9bb4" opacity=".45"/><ellipse cx="14" cy="12" rx="4.5" ry="2.2" fill="#fff" opacity=".7" transform="rotate(-40 14 12)"/></svg>',
+flask:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gGlass" x1="0" x2="1"><stop offset="0" stop-color="#cfe9fb"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#9fd3f5"/></linearGradient><linearGradient id="gLiq" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6ee7d8"/><stop offset=".55" stop-color="#0ea5a0"/><stop offset="1" stop-color="#0b4f4a"/></linearGradient></defs><path d="M17 3h14v4.5h-2.5v10l11 19.5a4.5 4.5 0 0 1-3.9 6.7H12.4a4.5 4.5 0 0 1-3.9-6.7l11-19.5v-10H17z" fill="url(#gGlass)" stroke="#5fb3e6" stroke-width="1.3"/><path d="M14.6 27h18.8l5.3 9.6a3.6 3.6 0 0 1-3.2 5.4H12.5a3.6 3.6 0 0 1-3.2-5.4z" fill="url(#gLiq)"/><ellipse cx="24" cy="27" rx="9.4" ry="1.6" fill="#a7f3e8"/><circle cx="20" cy="35" r="1.8" fill="#fff" opacity=".75"/><circle cx="27" cy="32" r="1.2" fill="#fff" opacity=".7"/><circle cx="25" cy="38" r="1" fill="#fff" opacity=".6"/><path d="M21 9v9.5L13 33" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".8"/></svg>',
+clock:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="gClk" cx="35%" cy="28%" r="78%"><stop offset="0" stop-color="#ffe4c4"/><stop offset=".4" stop-color="#fb923c"/><stop offset="1" stop-color="#9a3412"/></radialGradient><radialGradient id="gFace" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fde6cf"/></radialGradient></defs><circle cx="24" cy="24" r="21" fill="url(#gClk)"/><circle cx="24" cy="24.8" r="14.5" fill="#7c2d12" opacity=".35"/><circle cx="24" cy="24" r="14.5" fill="url(#gFace)"/><path d="M24 14v10l7 4" stroke="#7c2d12" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="24" cy="24" r="2" fill="#c2410c"/><ellipse cx="15" cy="10.5" rx="6" ry="2.6" fill="#fff" opacity=".55" transform="rotate(-30 15 10.5)"/></svg>',
+warn:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gWarn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb4b4"/><stop offset=".45" stop-color="#ef4444"/><stop offset="1" stop-color="#8f1414"/></linearGradient></defs><path d="M24 4.5c1.2 0 2.3.6 2.9 1.7l17.4 31.3a3.4 3.4 0 0 1-3 5H6.7a3.4 3.4 0 0 1-3-5L21.1 6.2A3.3 3.3 0 0 1 24 4.5z" fill="url(#gWarn)"/><path d="M24 7.5L8.5 35.5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".5"/><rect x="21.6" y="16" width="4.8" height="14" rx="2.4" fill="#fff"/><circle cx="24" cy="35.5" r="2.8" fill="#fff"/></svg>',
+box:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gBoxT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#f6c343"/></linearGradient><linearGradient id="gBoxL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#c26d06"/></linearGradient><linearGradient id="gBoxR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b45309"/><stop offset="1" stop-color="#7a3605"/></linearGradient></defs><path d="M24 5l19 9.5-19 9.5L5 14.5z" fill="url(#gBoxT)"/><path d="M5 14.5l19 9.5v19.5L5 34z" fill="url(#gBoxL)"/><path d="M43 14.5L24 24v19.5L43 34z" fill="url(#gBoxR)"/><path d="M14.5 9.8l19 9.5v6" stroke="#fff7d6" stroke-width="2.4" fill="none" opacity=".85"/><path d="M14 27v8M10.5 31.5L14 35l3.5-3.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>',
+plus:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="gPlus" cx="35%" cy="28%" r="78%"><stop offset="0" stop-color="#bbf7d0"/><stop offset=".45" stop-color="#22c55e"/><stop offset="1" stop-color="#14532d"/></radialGradient></defs><circle cx="24" cy="24" r="21" fill="url(#gPlus)"/><path d="M24 13v22M13 24h22" stroke="#0f3d22" stroke-width="6" stroke-linecap="round" opacity=".35" transform="translate(0 1.5)"/><path d="M24 13v22M13 24h22" stroke="#fff" stroke-width="6" stroke-linecap="round"/><ellipse cx="15.5" cy="11" rx="6" ry="2.6" fill="#fff" opacity=".55" transform="rotate(-30 15.5 11)"/></svg>',
+pdf:'<svg class="i3d" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="gDoc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6dbe1"/></linearGradient><linearGradient id="gPdf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f87171"/><stop offset="1" stop-color="#b91c1c"/></linearGradient></defs><path d="M10 3h20l10 10v30a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="url(#gDoc)" stroke="#9aa3ad" stroke-width="1.2"/><path d="M30 3v8a2 2 0 0 0 2 2h8z" fill="#b8c0c9"/><path d="M14 19h18M14 24h18" stroke="#b8c0c9" stroke-width="2.2" stroke-linecap="round"/><rect x="4" y="28" width="32" height="13" rx="3" fill="url(#gPdf)"/><rect x="4" y="28" width="32" height="5" rx="2.5" fill="#fff" opacity=".22"/><text x="20" y="38.3" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="9.5" fill="#fff">PDF</text></svg>'
+};
+const MOON=I3D.moon,SUN=I3D.sun;
 function themeUI(){const d=isDark(),b=$('#theme');b.innerHTML=(d?SUN:MOON)+'<span>'+(d?'الوضع النهاري':'الوضع الليلي')+'</span>';b.setAttribute('aria-pressed',String(d))}
 $('#theme').onclick=()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem(TH,t)}catch(e){}themeUI()};
 new MutationObserver(()=>{let t=null;try{t=localStorage.getItem(TH)}catch(e){}if(t&&root.dataset.theme!==t)root.dataset.theme=t;themeUI()}).observe(root,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',themeUI);
 themeUI();
+$('#addItem').innerHTML=I3D.plus+'<span>مادة جديدة</span>';$('#addItem').classList.add('ib');
+$('#repBtn').innerHTML=I3D.pdf+'<span>تقرير PDF</span>';$('#repBtn').classList.add('ib');
 
 render();
 setInterval(render,60*60*1000);
