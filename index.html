@@ -65,6 +65,19 @@ dialog .btns{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-start}
 .note{font-size:13px;color:var(--mute);margin:6px 0 30px}
 #toast{position:fixed;bottom:16px;inset-inline-start:16px;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.on{opacity:1}
+#bgMic{position:fixed;inset:0;z-index:-1;pointer-events:none;color:var(--mic);opacity:.09}
+:root[data-theme=dark] #bgMic{opacity:.13}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #bgMic{opacity:.13}}
+#bgMic svg{position:absolute;inset:0;width:100%;height:100%;display:block}#bgMic svg+svg{top:4vh;height:92vh}
+:root{--mic:light-dark(#0b6aa8,#7cc8ff);--glass:color-mix(in srgb,var(--bg) 72%,transparent);--glass2:color-mix(in srgb,var(--soft) 78%,transparent)}
+.kpi,.kpi:not(.alert){background:var(--glass);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.kpi.alert{background:color-mix(in srgb,var(--y) 88%,transparent)}
+th{background:var(--glass2)}
+input,select,textarea{background:var(--glass)}
+button{background:var(--glass2)}button.pri{background:var(--ink)}
+.alerts{background:color-mix(in srgb,var(--redbg) 82%,transparent)}
+tr.near td{background:color-mix(in srgb,var(--redbg) 82%,transparent)}
+dialog input,dialog select{background:var(--bg)}
+@media print{#bgMic{display:none}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 8px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:inherit;opacity:.75}.stack td:empty{display:none}dialog form{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -72,6 +85,33 @@ dialog .btns{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-start}
 <script data-own>try{const t=localStorage.getItem('labInv.theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
+<div id="bgMic" data-own aria-hidden="true"><svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
+<defs><radialGradient id="mcG" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="currentColor" stop-opacity=".55"/><stop offset="1" stop-color="currentColor" stop-opacity="1"/></radialGradient>
+<g id="mcCell"><circle r="38" fill="none" stroke="currentColor" stroke-width="3"/><circle r="13" cx="6" cy="-4" fill="currentColor" opacity=".7"/><circle r="4" cx="-16" cy="12" fill="currentColor" opacity=".5"/><circle r="3" cx="18" cy="18" fill="currentColor" opacity=".5"/></g></defs>
+<g opacity=".55">
+<use href="#mcCell" x="120" y="140"/><use href="#mcCell" x="880" y="180" transform="scale(1)"/><use href="#mcCell" x="90" y="760"/><use href="#mcCell" x="900" y="820"/><use href="#mcCell" x="230" y="420"/><use href="#mcCell" x="800" y="500"/>
+<circle cx="300" cy="90" r="9" fill="currentColor"/><circle cx="700" cy="60" r="6" fill="currentColor"/><circle cx="60" cy="470" r="7" fill="currentColor"/><circle cx="950" cy="380" r="8" fill="currentColor"/><circle cx="260" cy="920" r="10" fill="currentColor"/><circle cx="740" cy="940" r="7" fill="currentColor"/>
+<path d="M640 120c20-30 50-30 70 0s50 30 70 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M150 600c20-30 50-30 70 0s50 30 70 0" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+</g></svg><svg viewBox="300 100 420 830" preserveAspectRatio="xMidYMid meet">
+<g fill="url(#mcG)">
+<path d="M330 905h340q22 0 22-22v-14q0-20-20-26l-80-25H408l-80 25q-20 6-20 26v14q0 22 22 22z"/>
+<rect x="335" y="905" width="330" height="10" rx="5" fill="currentColor" opacity=".6"/>
+<circle cx="470" cy="790" r="26" fill="currentColor" opacity=".7"/><circle cx="470" cy="790" r="12" fill="none" stroke="currentColor" stroke-width="5" opacity=".9"/>
+<path d="M592 818c62-40 84-130 66-215-14-66-50-118-82-170l-44 22c30 50 60 98 72 156 14 70-2 140-52 196z"/>
+<rect x="355" y="600" width="250" height="26" rx="8"/>
+<rect x="378" y="580" width="70" height="8" rx="4" opacity=".8"/><rect x="470" y="580" width="70" height="8" rx="4" opacity=".8"/>
+<rect x="430" y="626" width="70" height="40" rx="6" opacity=".85"/><rect x="442" y="666" width="46" height="14" rx="5" opacity=".7"/>
+<circle cx="640" cy="590" r="44"/><circle cx="640" cy="590" r="24" fill="none" stroke="currentColor" stroke-width="6" opacity=".5"/><circle cx="676" cy="640" r="18" opacity=".9"/>
+<g transform="rotate(-22 470 470)">
+<rect x="420" y="250" width="96" height="230" rx="14"/>
+<rect x="440" y="160" width="56" height="100" rx="10"/>
+<rect x="430" y="128" width="76" height="40" rx="12"/>
+<rect x="432" y="250" width="12" height="220" rx="6" fill="currentColor" opacity=".35"/>
+</g>
+<path d="M398 488h170l-14 38H412z"/>
+<rect x="410" y="524" width="26" height="46" rx="6" transform="rotate(10 423 547)"/><rect x="470" y="526" width="28" height="58" rx="6"/><rect x="530" y="524" width="26" height="40" rx="6" transform="rotate(-10 543 544)"/>
+<rect x="410" y="560" width="26" height="8" rx="3" opacity=".6" transform="rotate(10 423 564)"/><rect x="470" y="578" width="28" height="8" rx="3" opacity=".6"/>
+</g></svg></div>
 <div class="wrap" data-own>
 <header>
 <div>
